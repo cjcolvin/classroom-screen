@@ -22,6 +22,7 @@ html, body {
     display: flex;
     align-items: center;
     overflow: hidden;
+    cursor: text;
 }
 
 .ticker-text {
@@ -34,6 +35,7 @@ html, body {
     color: #d6b94c;
     text-shadow: 2px 2px 2px black;
     animation: scroll 25s linear infinite;
+    user-select: none;
 }
 
 @keyframes scroll {
@@ -41,82 +43,57 @@ html, body {
     to { transform: translateX(-100%); }
 }
 
-#editButton {
-    position: absolute;
-    top: 3px;
-    right: 5px;
-    z-index: 100;
-    background: #020c08;
-    color: #d6b94c;
-    border: 1px solid #d6b94c;
-    border-radius: 4px;
-    padding: 3px 8px;
-    cursor: pointer;
-    opacity: 0;
+.ticker.editing .ticker-text {
+    animation-play-state: paused;
+    visibility: hidden;
 }
 
-body:hover #editButton,
-#editButton:focus {
-    opacity: 1;
-}
-
-#editor {
+#announcementInput {
     position: absolute;
     inset: 0;
-    z-index: 200;
-    background: #020c08;
+    z-index: 100;
     display: none;
-    align-items: center;
-    padding: 5px;
-    gap: 6px;
-    box-sizing: border-box;
-}
-
-textarea {
-    flex: 1;
-    min-width: 0;
+    width: 100%;
     height: 100%;
     box-sizing: border-box;
-    background: #102219;
+    padding: 8px 14px;
+    background: #020c08;
     color: #d6b94c;
+    font-family: "Henny Penny", fantasy;
+    font-size: 24px;
     border: 1px solid #d6b94c;
-    border-radius: 4px;
-    padding: 5px;
-    font: 16px Arial, sans-serif;
+    outline: none;
     resize: none;
 }
 
-button {
-    background: #d6b94c;
-    color: #020c08;
-    border: none;
-    border-radius: 4px;
-    padding: 8px;
-    cursor: pointer;
-    font-weight: bold;
+#announcementInput.active {
+    display: block;
 }
 </style>
 </head>
 
 <body>
 
-<div class="ticker">
+<div class="ticker" id="ticker"
+     title="Double-click to edit announcements">
+
     <div class="ticker-text" id="tickerText">
-        ⚡ Welcome Back! ⚡ ✦ Let's get ready for Drama!! 🎭
+        ⚡ Welcome Back! ⚡
     </div>
+
 </div>
 
-<button id="editButton" onclick="openEditor()">
-    ✎ Edit
-</button>
-
-<div id="editor">
-    <textarea id="announcementInput"></textarea>
-    <button onclick="saveText()">Save</button>
-    <button onclick="closeEditor()">Cancel</button>
-</div>
+<textarea id="announcementInput"
+          aria-label="Edit announcements"
+          spellcheck="true"></textarea>
 
 <script>
+var ticker = document.getElementById("ticker");
+var tickerText = document.getElementById("tickerText");
+var input = document.getElementById("announcementInput");
+
+var editing = false;
+
 var message = `⚡ Welcome Back! ⚡
 Let's get ready for Drama!! 🎭
 Book Talks are due Friday, December 4th!
@@ -130,37 +107,87 @@ try {
 } catch (e) {}
 
 function displayText() {
-    document.getElementById("tickerText").textContent =
-        message.split("\n")
-        .filter(function(line) {
-            return line.trim() !== "";
+    tickerText.textContent = message
+        .split("\n")
+        .map(function(line) {
+            return line.trim();
         })
+        .filter(Boolean)
         .join("　 ✦　 ");
 }
 
 function openEditor() {
-    document.getElementById("announcementInput").value = message;
-    document.getElementById("editor").style.display = "flex";
-    document.getElementById("announcementInput").focus();
+    if (editing) return;
+
+    editing = true;
+    input.value = message;
+
+    ticker.classList.add("editing");
+    input.classList.add("active");
+
+    input.focus();
+    input.setSelectionRange(
+        input.value.length,
+        input.value.length
+    );
 }
 
-function closeEditor() {
-    document.getElementById("editor").style.display = "none";
-}
+function closeEditor(save) {
+    if (!editing) return;
 
-function saveText() {
-    message = document.getElementById("announcementInput").value;
+    editing = false;
 
-    try {
-        localStorage.setItem("classroomTicker", message);
-    } catch (e) {}
+    if (save) {
+        message = input.value;
+
+        try {
+            localStorage.setItem(
+                "classroomTicker",
+                message
+            );
+        } catch (e) {}
+    }
+
+    input.classList.remove("active");
+    ticker.classList.remove("editing");
 
     displayText();
-    closeEditor();
+
+    tickerText.style.animation = "none";
+    void tickerText.offsetWidth;
+    tickerText.style.animation = "";
 }
+
+ticker.addEventListener("dblclick", function(event) {
+    event.preventDefault();
+    openEditor();
+});
+
+input.addEventListener("blur", function() {
+    closeEditor(true);
+});
+
+input.addEventListener("keydown", function(event) {
+
+    if (event.key === "Escape") {
+        event.preventDefault();
+        closeEditor(false);
+    }
+
+    if (event.key === "Enter" &&
+        (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        closeEditor(true);
+    }
+
+});
 
 displayText();
 </script>
+
+</body>
+</html>
+
 
 </body>
 </html>
